@@ -26,7 +26,7 @@ function record(value: unknown): Record<string, unknown> | null {
 /** Parse only Resend outbound delivery events. Inbound email.received is handled separately. */
 export function parseResendDeliveryEvent(value: unknown): ResendDeliveryUpdate | null {
 	const event = record(value);
-	if (!event || typeof event.type !== "string" || !(event.type in deliveryStatuses)) return null;
+	if (!event || typeof event.type !== "string" || !Object.prototype.hasOwnProperty.call(deliveryStatuses, event.type)) return null;
 	const data = record(event.data);
 	const emailId = data?.email_id;
 	if (typeof emailId !== "string" || !emailId) return null;
