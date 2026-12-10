@@ -68,7 +68,7 @@ async function sendWithResend(
 	apiKey: string,
 	message: OutboundProviderMessage,
 	idempotencyKey?: string,
-): Promise<{ messageId: string }> {
+): Promise<{ messageId: string; deliveryId: string }> {
 	const messageId = message.headers?.["Message-ID"] ?? mintMessageId(message.from);
 	const response = await fetch(RESEND_ENDPOINT, {
 		method: "POST",
@@ -98,7 +98,9 @@ async function sendWithResend(
 		const body = (await response.json().catch(() => null)) as { message?: string } | null;
 		throw new Error(`Resend: ${body?.message ?? `request failed (${response.status})`}`);
 	}
-	return { messageId };
+	const result = (await response.json().catch(() => null)) as { id?: string } | null;
+	if (!result?.id) throw new Error("Resend did not return an email ID");
+	return { messageId, deliveryId: result.id };
 }
 
 export async function sendThroughProvider(
@@ -106,7 +108,7 @@ export async function sendThroughProvider(
 	config: OutboundProviderConfig,
 	message: OutboundProviderMessage,
 	idempotencyKey?: string,
-): Promise<{ messageId: string }> {
+): Promise<{ messageId: string; deliveryId?: string }> {
 	if (config.provider === "resend") return sendWithResend(config.apiKey, message, idempotencyKey);
 	if (config.provider === "ses") return sendSesEmail(config.config, message);
 	const response = await env.EMAIL.send({
