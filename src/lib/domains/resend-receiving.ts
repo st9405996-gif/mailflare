@@ -6,7 +6,7 @@ import { hasMx, isInboundSmtpMx, publishMx, removeMx } from "@/lib/domains/recei
 import { getResendApiKey, getResendKeyStatus } from "@/lib/email/outbound-provider";
 import {
 	createResendDomain, createResendWebhook, deleteResendDomain, deleteResendWebhook, findResendDomain, getResendDomain,
-	listResendWebhooks, ResendRestrictedKeyError, updateResendCapabilities, verifyResendDomain,
+	listResendWebhooks, ResendRestrictedKeyError, updateResendCapabilities, updateResendWebhook, verifyResendDomain,
 } from "@/lib/email/resend-api";
 import type { ReceivingStep } from "@/lib/aws/ses-receiving-types";
 import type { DomainRow } from "@/lib/domains/types";
@@ -39,7 +39,13 @@ function isPublicHttps(origin: string): boolean {
 async function ensureWebhook(env: CloudflareEnv, apiKey: string, origin: string): Promise<void> {
 	const endpoint = resendWebhookUrl(origin);
 	const existing = (await listResendWebhooks(apiKey)).find((webhook) => webhook.endpoint === endpoint);
-	if (existing && await getResendWebhookSecret(env)) return;
+	if (existing && await getResendWebhookSecret(env)) {
+		// Keep the same signing secret while adding outbound delivery notifications.
+		if (!["email.sent", "email.delivered", "email.delivery_delayed", "email.bounced", "email.complained", "email.failed", "email.suppressed"].every((event) => existing.events?.includes(event))) {
+			await updateResendWebhook(apiKey, existing.id);
+		}
+		return;
+	}
 	// Resend only shows the secret at creation, so a hook we have no secret for is useless: replace it.
 	if (existing) await deleteResendWebhook(apiKey, existing.id);
 	const created = await createResendWebhook(apiKey, endpoint);
