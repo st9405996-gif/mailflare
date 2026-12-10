@@ -7,8 +7,8 @@ import { getEnv } from "@/lib/cloudflare";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 
 /**
- * Lightweight delivery status for the compose toast. It deliberately returns only
- * the message status so polling does not load the body, attachments or thread.
+ * Lightweight message and provider delivery status for the compose toast.
+ * Polling does not load the body, attachments or thread.
  */
 export async function GET(
 	request: Request,
