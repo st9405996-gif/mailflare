@@ -7,8 +7,8 @@ import { getEnv } from "@/lib/cloudflare";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 
 /**
- * Lightweight delivery status for the compose toast. It deliberately returns only
- * the message status so polling does not load the body, attachments or thread.
+ * Lightweight message and provider delivery status for the compose toast.
+ * Polling does not load the body, attachments or thread.
  */
 export async function GET(
 	request: Request,
@@ -21,7 +21,7 @@ export async function GET(
 
 	const db = getDb(env);
 	const [message] = await db
-		.select({ mailboxId: messages.mailboxId, status: messages.status })
+		.select({ mailboxId: messages.mailboxId, status: messages.status, deliveryStatus: messages.deliveryStatus, deliveryError: messages.deliveryError })
 		.from(messages)
 		.where(eq(messages.id, messageId))
 		.limit(1);
@@ -30,5 +30,5 @@ export async function GET(
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId);
 	if (!access?.canRead) return NextResponse.json({ error: "Message not found" }, { status: 404 });
 
-	return NextResponse.json({ status: message.status }, { headers: { "Cache-Control": "no-store" } });
+	return NextResponse.json({ status: message.status, deliveryStatus: message.deliveryStatus, deliveryError: message.deliveryError }, { headers: { "Cache-Control": "no-store" } });
 }

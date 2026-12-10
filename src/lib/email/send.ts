@@ -254,6 +254,8 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			.set({
 				status: "sent",
 				providerMessageId: response.messageId,
+				providerDeliveryId: response.deliveryId ?? null,
+				deliveryStatus: response.deliveryId ? "sent" : null,
 				threadId: input.threadId ?? normalizeMessageId(response.messageId) ?? messageId,
 			})
 			.where(eq(messages.id, messageId));

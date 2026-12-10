@@ -281,6 +281,8 @@ export const messages = sqliteTable(
 		mailboxId: text("mailbox_id").references(() => mailboxes.id, { onDelete: "set null" }),
 		direction: text("direction", { enum: ["inbound", "outbound"] }).notNull(),
 		providerMessageId: text("provider_message_id"),
+		/** Resend API email ID; distinct from the RFC Message-ID used for threading. */
+		providerDeliveryId: text("provider_delivery_id"),
 		folderId: text("folder_id").references(() => folders.id, { onDelete: "set null" }),
 		fromAddr: text("from_addr").notNull(),
 		toAddr: text("to_addr").notNull(),
@@ -294,6 +296,10 @@ export const messages = sqliteTable(
 		htmlBody: text("html_body"),
 		rawR2Key: text("raw_r2_key"),
 		status: text("status").notNull().default("received"),
+		/** Provider delivery state; kept separate from mailbox folder/message status. */
+		deliveryStatus: text("delivery_status"),
+		deliveryError: text("delivery_error"),
+		deliveryEventAt: timestamp("delivery_event_at"),
 		read: bool("read").notNull().default(false),
 		starred: bool("starred").notNull().default(false),
 		snoozedUntil: timestamp("snoozed_until"),
@@ -319,6 +325,7 @@ export const messages = sqliteTable(
 		index("messages_folder_idx").on(t.folderId),
 		index("messages_thread_idx").on(t.mailboxId, t.threadId),
 		index("messages_provider_message_idx").on(t.mailboxId, t.providerMessageId),
+		index("messages_provider_delivery_idx").on(t.providerDeliveryId),
 		index("messages_raw_r2_key_idx").on(t.rawR2Key),
 		index("messages_trashed_at_idx").on(t.trashedAt),
 		index("messages_inbox_page_idx").on(
