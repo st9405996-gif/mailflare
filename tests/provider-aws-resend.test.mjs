@@ -28,6 +28,7 @@ const sigv4 = await bundle("src/lib/aws/sigv4.ts", "sigv4.mjs");
 const xml = await bundle("src/lib/aws/xml.ts", "xml.mjs");
 const notification = await bundle("src/lib/aws/ses-notification.ts", "notification.mjs");
 const svix = await bundle("src/lib/email/svix.ts", "svix.mjs");
+const delivery = await bundle("src/lib/email/resend-delivery.ts", "delivery.mjs");
 const config = await bundle("src/lib/aws/config.ts", "config.mjs").catch(() => null);
 const validate = await bundle("src/lib/aws/validate.ts", "validate.mjs");
 const sesLib = await bundle("src/lib/aws/ses.ts", "ses.mjs");
@@ -205,4 +206,26 @@ test("SES send maps the message and returns the Message-ID SES will use", async 
 		const eu = await sesLib.sendSesEmail({ ...creds, region: "eu-west-1" }, { from: "a@example.com", to: ["b@example.net"], subject: "s", text: "t" });
 		assert.equal(eu.messageId, "<0100abc@eu-west-1.amazonses.com>");
 	} finally { mock.restore(); }
+});
+
+
+test("Resend outbound webhook events map to delivery states", () => {
+	const parsed = delivery.parseResendDeliveryEvent({
+		type: "email.bounced",
+		created_at: "2026-12-11T12:00:00.000Z",
+		data: { email_id: "resend-email-1", bounce: { message: "Mailbox does not exist" } },
+	});
+	assert.equal(parsed.emailId, "resend-email-1");
+	assert.equal(parsed.status, "bounced");
+	assert.equal(parsed.error, "Mailbox does not exist");
+	assert.equal(parsed.occurredAt.toISOString(), "2026-12-11T12:00:00.000Z");
+	assert.equal(delivery.parseResendDeliveryEvent({ type: "email.received", data: { email_id: "inbound-1" } }), null);
+	assert.equal(delivery.parseResendDeliveryEvent({ type: "email.delivered", data: { email_id: "missing-time" } }), null);
+});
+
+test("Resend delivery webhook timestamps prevent stale status rollback", () => {
+	const current = new Date("2026-12-11T12:00:05.000Z");
+	assert.equal(delivery.shouldApplyResendDeliveryEvent(current, new Date("2026-12-11T12:00:04.000Z")), false);
+	assert.equal(delivery.shouldApplyResendDeliveryEvent(current, new Date("2026-12-11T12:00:05.000Z")), true);
+	assert.equal(delivery.shouldApplyResendDeliveryEvent(null, new Date("2026-12-11T12:00:04.000Z")), true);
 });
