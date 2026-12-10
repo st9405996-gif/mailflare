@@ -57,8 +57,26 @@ export async function listResendWebhooks(apiKey: string): Promise<ResendWebhook[
 	return (await resendRequest<{ data: ResendWebhook[] }>(apiKey, "/webhooks")).data;
 }
 
+export const RESEND_WEBHOOK_EVENTS = [
+	"email.received",
+	"email.sent",
+	"email.delivered",
+	"email.delivery_delayed",
+	"email.bounced",
+	"email.complained",
+	"email.failed",
+	"email.suppressed",
+];
+
 export function createResendWebhook(apiKey: string, endpoint: string): Promise<{ id: string; signing_secret: string }> {
-	return resendRequest(apiKey, "/webhooks", { method: "POST", body: JSON.stringify({ endpoint, events: ["email.received"] }) });
+	return resendRequest(apiKey, "/webhooks", { method: "POST", body: JSON.stringify({ endpoint, events: RESEND_WEBHOOK_EVENTS }) });
+}
+
+export function updateResendWebhook(apiKey: string, id: string): Promise<unknown> {
+	return resendRequest(apiKey, `/webhooks/${encodeURIComponent(id)}`, {
+		method: "PATCH",
+		body: JSON.stringify({ events: RESEND_WEBHOOK_EVENTS }),
+	});
 }
 
 export async function deleteResendWebhook(apiKey: string, id: string): Promise<void> {
